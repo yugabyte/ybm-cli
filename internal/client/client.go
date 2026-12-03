@@ -149,6 +149,12 @@ func (a *AuthApiClient) buildClusterSpec(cmd *cobra.Command, regionInfoList []ma
 	var trackName string
 	var err error
 
+	// Resolve the cloud. Use 'AWS' if not given.
+	cloud, _ := cmd.Flags().GetString("cloud-provider")
+	if cloud == "" {
+		cloud = string(ybmclient.CLOUDENUM_AWS)
+	}
+
 	var clusterRegionInfo []ybmclient.ClusterRegionInfo
 	totalNodes := 0
 	regionNodeInfoMap := map[string]*ybmclient.OptionalClusterNodeInfo{}
@@ -162,10 +168,7 @@ func (a *AuthApiClient) buildClusterSpec(cmd *cobra.Command, regionInfoList []ma
 		totalNodes += int(regionNodes)
 		cloudInfo := *ybmclient.NewCloudInfoWithDefaults()
 		cloudInfo.SetRegion(region)
-		if cmd.Flags().Changed("cloud-provider") {
-			cloudProvider, _ := cmd.Flags().GetString("cloud-provider")
-			cloudInfo.SetCode(ybmclient.CloudEnum(cloudProvider))
-		}
+		cloudInfo.SetCode(ybmclient.CloudEnum(cloud))
 		info := *ybmclient.NewClusterRegionInfo(
 			*ybmclient.NewPlacementInfo(cloudInfo, regionNodes),
 		)
@@ -238,13 +241,6 @@ func (a *AuthApiClient) buildClusterSpec(cmd *cobra.Command, regionInfoList []ma
 	if cmd.Flags().Changed("new-name") {
 		clusterName, _ = cmd.Flags().GetString("new-name")
 	}
-	// Read the flag even when not set explicitly so its default (AWS) is used;
-	// an empty cloud makes the node-configurations API return 400.
-	cloud, _ := cmd.Flags().GetString("cloud-provider")
-	if cloud == "" {
-		cloud = string(ybmclient.CLOUDENUM_AWS)
-	}
-
 	clusterInfo := *ybmclient.NewClusterInfoWithDefaults()
 	if cmd.Flags().Changed("cluster-tier") {
 		clusterTierCli, _ := cmd.Flags().GetString("cluster-tier")
@@ -313,6 +309,10 @@ func (a *AuthApiClient) buildClusterSpec(cmd *cobra.Command, regionInfoList []ma
 	if regionNodeConfigsMap == nil {
 		// Grab available node configurations by region.
 		regionNodeConfigsMap = a.GetSupportedNodeConfigurationsV2(cloud, tier, regions, geoPartitioned)
+	}
+
+	if len(regionNodeConfigsMap) == 0 {
+		return nil, fmt.Errorf("no node configurations available for cloud %s in regions %v", cloud, regions)
 	}
 
 	// Create slice of region keys of node configurations response.
