@@ -238,10 +238,11 @@ func (a *AuthApiClient) buildClusterSpec(cmd *cobra.Command, regionInfoList []ma
 	if cmd.Flags().Changed("new-name") {
 		clusterName, _ = cmd.Flags().GetString("new-name")
 	}
-	cloud := ""
-	if cmd.Flags().Changed("cloud-provider") {
-		cloudProvider, _ := cmd.Flags().GetString("cloud-provider")
-		cloud = cloudProvider
+	// Read the flag even when not set explicitly so its default (AWS) is used;
+	// an empty cloud makes the node-configurations API return 400.
+	cloud, _ := cmd.Flags().GetString("cloud-provider")
+	if cloud == "" {
+		cloud = string(ybmclient.CLOUDENUM_AWS)
 	}
 
 	clusterInfo := *ybmclient.NewClusterInfoWithDefaults()
