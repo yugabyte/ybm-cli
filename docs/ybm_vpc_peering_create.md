@@ -18,7 +18,7 @@ ybm vpc peering create [flags]
       --cloud-provider string       [REQUIRED] Cloud of the VPC with which to peer. AWS or GCP.
       --app-vpc-name string         [OPTIONAL] Name of the application VPC. Required for GCP. Not applicable for AWS.
       --app-vpc-project-id string   [OPTIONAL] Project ID of the application VPC. Required for GCP. Not applicable for AWS.
-      --app-vpc-cidr string         [OPTIONAL] CIDR of the application VPC. Required for AWS. Optional for GCP.
+      --app-vpc-cidr string         [OPTIONAL] CIDR of the application VPC. Takes a comma-separated list for more than one CIDR. Required for AWS. Optional for GCP.
       --app-vpc-account-id string   [OPTIONAL] Account ID of the application VPC. Required for AWS. Not applicable for GCP.
       --app-vpc-id string           [OPTIONAL] ID of the application VPC. Required for AWS. Not applicable for GCP.
       --app-vpc-region string       [OPTIONAL] Region of the application VPC. Required for AWS. Not applicable for GCP.
