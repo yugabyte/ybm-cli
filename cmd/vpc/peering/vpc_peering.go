@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
@@ -45,6 +46,31 @@ func findVpcPeering(vpcPeerings []ybmclient.VpcPeeringData, name string) (ybmcli
 		}
 	}
 	return ybmclient.VpcPeeringData{}, errors.New("Unable to find VpcPeering " + name)
+}
+
+// parseAppVpcCidrs splits a comma-separated list of CIDRs and validates each one.
+func parseAppVpcCidrs(value string) ([]string, error) {
+	cidrs := []string{}
+	for _, cidr := range strings.Split(value, ",") {
+		cidr = strings.TrimSpace(cidr)
+		if cidr == "" {
+			return nil, fmt.Errorf("app-vpc-cidr has an empty item: %q", value)
+		}
+		if valid, err := util.ValidateCIDR(cidr); !valid {
+			return nil, err
+		}
+		cidrs = append(cidrs, cidr)
+	}
+	return cidrs, nil
+}
+
+// setAppVpcCidrs always sends all CIDRs in cidrs. One CIDR also goes in cidr, so that servers
+// without cidrs still accept it.
+func setAppVpcCidrs(spec *ybmclient.CustomerVpcSpec, cidrs []string) {
+	spec.SetCidrs(cidrs)
+	if len(cidrs) == 1 {
+		spec.SetCidr(cidrs[0])
+	}
 }
 
 var listVpcPeeringCmd = &cobra.Command{
@@ -118,12 +144,13 @@ var createVpcPeeringCmd = &cobra.Command{
 				logrus.Fatal("Could not create VPC peering: app-vpc-cidr is required for AWS.")
 				return
 			}
-			if valid, err := util.ValidateCIDR(appVpcCidr); !valid {
+			appVpcCidrs, err := parseAppVpcCidrs(appVpcCidr)
+			if err != nil {
 				logrus.Fatal(err)
 			}
 			applicationVPCSpec = ybmclient.NewCustomerVpcSpec(appVpcID, appAccountID, *ybmclient.NewVpcCloudInfo(ybmclient.CloudEnum(appCloud)))
 			applicationVPCSpec.CloudInfo.SetRegion(appVpcRegion)
-			applicationVPCSpec.SetCidr(appVpcCidr)
+			setAppVpcCidrs(applicationVPCSpec, appVpcCidrs)
 
 		} else if appCloud == "GCP" {
 			appProjectID, _ := cmd.Flags().GetString("app-vpc-project-id")
@@ -140,10 +167,11 @@ var createVpcPeeringCmd = &cobra.Command{
 			// app vpc cidr is optional for GCP
 			appVpcCidr, _ := cmd.Flags().GetString("app-vpc-cidr")
 			if appVpcCidr != "" {
-				if valid, err := util.ValidateCIDR(appVpcCidr); !valid {
+				appVpcCidrs, err := parseAppVpcCidrs(appVpcCidr)
+				if err != nil {
 					logrus.Fatal(err)
 				}
-				applicationVPCSpec.SetCidr(appVpcCidr)
+				setAppVpcCidrs(applicationVPCSpec, appVpcCidrs)
 			}
 
 		} else {
@@ -284,7 +312,7 @@ func init() {
 	createVpcPeeringCmd.MarkFlagRequired("cloud-provider")
 	createVpcPeeringCmd.Flags().String("app-vpc-name", "", "[OPTIONAL] Name of the application VPC. Required for GCP. Not applicable for AWS.")
 	createVpcPeeringCmd.Flags().String("app-vpc-project-id", "", "[OPTIONAL] Project ID of the application VPC. Required for GCP. Not applicable for AWS.")
-	createVpcPeeringCmd.Flags().String("app-vpc-cidr", "", "[OPTIONAL] CIDR of the application VPC. Required for AWS. Optional for GCP.")
+	createVpcPeeringCmd.Flags().String("app-vpc-cidr", "", "[OPTIONAL] CIDR of the application VPC. Takes a comma-separated list for more than one CIDR. Required for AWS. Optional for GCP.")
 	createVpcPeeringCmd.Flags().String("app-vpc-account-id", "", "[OPTIONAL] Account ID of the application VPC. Required for AWS. Not applicable for GCP.")
 	createVpcPeeringCmd.Flags().String("app-vpc-id", "", "[OPTIONAL] ID of the application VPC. Required for AWS. Not applicable for GCP.")
 	createVpcPeeringCmd.Flags().String("app-vpc-region", "", "[OPTIONAL] Region of the application VPC. Required for AWS. Not applicable for GCP.")

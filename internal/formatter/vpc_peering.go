@@ -17,14 +17,16 @@ package formatter
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/sirupsen/logrus"
 	ybmclient "github.com/yugabyte/yugabytedb-managed-go-client-internal"
 )
 
 const (
-	defaultVPCPeeringListing = "table {{.Name}}\t{{.Provider}}\t{{.AppVPC}}\t{{.YbVPC}}\t{{.Status}}"
+	defaultVPCPeeringListing = "table {{.Name}}\t{{.Provider}}\t{{.AppVPC}}\t{{.AppCIDRs}}\t{{.YbVPC}}\t{{.Status}}"
 	appVPCHeader             = "Application VPC ID/Name"
+	appCIDRsHeader           = "Application VPC CIDRs"
 	ybVPCHeader              = "YugabyteDB VPC Name"
 	statusHeader             = "Status"
 )
@@ -67,6 +69,7 @@ func NewVPCPeeringContext() *VPCPeeringContext {
 		"Name":     nameHeader,
 		"Provider": providerHeader,
 		"AppVPC":   appVPCHeader,
+		"AppCIDRs": appCIDRsHeader,
 		"YbVPC":    ybVPCHeader,
 		"Status":   statusHeader,
 	}
@@ -92,6 +95,14 @@ func (c *VPCPeeringContext) AppVPC() string {
 		return string(*v)
 	}
 	return ""
+}
+
+// AppCIDRs shows all CIDRs of the application VPC. A server that does not send cidrs sends only cidr.
+func (c *VPCPeeringContext) AppCIDRs() string {
+	if cidrs := c.c.Spec.CustomerVpc.GetCidrs(); len(cidrs) > 0 {
+		return strings.Join(cidrs, ",")
+	}
+	return c.c.Spec.CustomerVpc.GetCidr()
 }
 
 func (c *VPCPeeringContext) YbVPC() string {
