@@ -77,6 +77,51 @@ gwenn-jp3       ACTIVE    AWS        ap-northeast-3\[10.7.0.0/24\]   0          
 
 	})
 
+	Context("When creating an AWS VPC with zone IDs", func() {
+
+		Context("and the AWS_VPC_ZONE_IDS feature flag is disabled", func() {
+			It("should not recognize the zone-ids flag", func() {
+				cmd := exec.Command(compiledCLIPath, "vpc", "create", "--name", "aws-zids", "--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24", "--zone-ids", "use1-az1")
+				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+				Expect(err).NotTo(HaveOccurred())
+				session.Wait(2)
+				Expect(session.Err).Should(gbytes.Say("unknown flag: --zone-ids"))
+				Expect(server.ReceivedRequests()).To(BeEmpty())
+				session.Kill()
+			})
+		})
+
+		Context("and the AWS_VPC_ZONE_IDS feature flag is enabled", func() {
+			var responseVPCCreate openapi.SingleTenantVpcResponse
+
+			BeforeEach(func() {
+				os.Setenv("YBM_FF_AWS_VPC_ZONE_IDS", "true")
+				statusCode = 200
+				err := loadJson("./test/fixtures/vpc-aws-zone-ids.json", &responseVPC)
+				Expect(err).ToNot(HaveOccurred())
+				responseVPCCreate = *openapi.NewSingleTenantVpcResponse()
+				responseVPCCreate.SetData(responseVPC.GetData()[0])
+			})
+
+			It("should send the zone IDs in the order given", func() {
+				server.AppendHandlers(
+					ghttp.CombineHandlers(
+						ghttp.VerifyRequest(http.MethodPost, vpcsPath),
+						ghttp.VerifyJSON(`{"spec":{"name":"aws-zids","cloud":"AWS","region_specs":[{"region":"us-east-1","cidr":"10.9.0.0/24","zone_ids":["use1-az4","use1-az1"]}]}}`),
+						ghttp.RespondWithJSONEncodedPtr(&statusCode, responseVPCCreate),
+					),
+				)
+				cmd := exec.Command(compiledCLIPath, "vpc", "create", "--name", "aws-zids", "--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24", "--zone-ids", "use1-az4,use1-az1")
+				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+				Expect(err).NotTo(HaveOccurred())
+				session.Wait(2)
+				Expect(session.Out).Should(gbytes.Say("The VPC aws-zids is being created"))
+				Expect(session.Out).Should(gbytes.Say(`aws-zids   ACTIVE    AWS        us-east-1\[10.9.0.0/24\]`))
+				session.Kill()
+			})
+		})
+	})
+
 	Context("When listing the zone IDs for an AWS VPC", func() {
 		const zoneIdsPath = vpcsPath + "/aws/regions/us-east-1/zone-ids"
 
