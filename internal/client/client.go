@@ -687,6 +687,10 @@ func (a *AuthApiClient) DeleteVpc(vpcId string) ybmclient.ApiDeleteVpcRequest {
 	return a.ApiClient.NetworkApi.DeleteVpc(a.ctx, a.AccountID, a.ProjectID, vpcId)
 }
 
+func (a *AuthApiClient) ListAwsVpcZoneIds(region string) ybmclient.ApiListAwsVpcZoneIdsRequest {
+	return a.ApiClient.NetworkApi.ListAwsVpcZoneIds(a.ctx, a.AccountID, a.ProjectID, region)
+}
+
 func (a *AuthApiClient) GetVpcIdByName(vpcName string) (string, error) {
 	vpcResp, resp, err := a.ListSingleTenantVpcs().Name(vpcName).Execute()
 	if err != nil {

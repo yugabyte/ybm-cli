@@ -253,6 +253,8 @@ func init() {
 	createVpcCmd.Flags().StringSliceVar(&createCidrs, "cidr", []string{}, "[OPTIONAL] CIDR of the VPC.")
 	createVpcCmd.MarkFlagsMutuallyExclusive("global-cidr", "cidr")
 
+	util.AddCommandIfFeatureFlag(VPCCmd, vpcZoneIdsCmd, util.AWS_VPC_ZONE_IDS)
+
 	VPCCmd.AddCommand(deleteVpcCmd)
 	deleteVpcCmd.Flags().String("name", "", "[REQUIRED] Name for the VPC.")
 	deleteVpcCmd.MarkFlagRequired("name")

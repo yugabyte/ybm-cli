@@ -40,6 +40,8 @@ var _ = Describe("VPC", func() {
 		responseVPC     openapi.SingleTenantVpcListResponse
 	)
 
+	const vpcsPath = "/api/public/v1/accounts/340af43a-8a7c-4659-9258-4876fd6a207b/projects/78d4459c-0f45-47a5-899a-45ddf43eba6e/vpcs"
+
 	BeforeEach(func() {
 		args = os.Args
 		os.Args = []string{}
@@ -75,9 +77,56 @@ gwenn-jp3       ACTIVE    AWS        ap-northeast-3\[10.7.0.0/24\]   0          
 
 	})
 
+	Context("When listing the zone IDs for an AWS VPC", func() {
+		const zoneIdsPath = vpcsPath + "/aws/regions/us-east-1/zone-ids"
+
+		Context("and the AWS_VPC_ZONE_IDS feature flag is disabled", func() {
+			It("should not show the zone-ids command", func() {
+				cmd := exec.Command(compiledCLIPath, "vpc", "--help")
+				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+				Expect(err).NotTo(HaveOccurred())
+				session.Wait(2)
+				Expect(session.Out).ShouldNot(gbytes.Say("zone-ids"))
+				session.Kill()
+			})
+		})
+
+		Context("and the AWS_VPC_ZONE_IDS feature flag is enabled", func() {
+			var responseZoneIds openapi.AwsVpcZoneIdsResponse
+
+			BeforeEach(func() {
+				os.Setenv("YBM_FF_AWS_VPC_ZONE_IDS", "true")
+				statusCode = 200
+				err := loadJson("./test/fixtures/vpc-aws-zone-ids-list.json", &responseZoneIds)
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should list the zones in the server's order with the max zones", func() {
+				server.AppendHandlers(
+					ghttp.CombineHandlers(
+						ghttp.VerifyRequest(http.MethodGet, zoneIdsPath),
+						ghttp.RespondWithJSONEncodedPtr(&statusCode, responseZoneIds),
+					),
+				)
+				cmd := exec.Command(compiledCLIPath, "vpc", "zone-ids", "list", "--region", "us-east-1")
+				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+				Expect(err).NotTo(HaveOccurred())
+				session.Wait(2)
+				Expect(session.Out).Should(gbytes.Say(`Max zones per VPC: 3
+
+Zone ID    Zone Name
+use1-az1   us-east-1b
+use1-az2   us-east-1c
+use1-az4   us-east-1a`))
+				session.Kill()
+			})
+		})
+	})
+
 	AfterEach(func() {
 		os.Args = args
 		server.Close()
+		os.Unsetenv("YBM_FF_AWS_VPC_ZONE_IDS")
 	})
 
 })

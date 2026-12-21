@@ -1,0 +1,19 @@
+{
+    "data": {
+        "zones": [
+            {
+                "zone_id": "use1-az1",
+                "zone_name": "us-east-1b"
+            },
+            {
+                "zone_id": "use1-az2",
+                "zone_name": "us-east-1c"
+            },
+            {
+                "zone_id": "use1-az4",
+                "zone_name": "us-east-1a"
+            }
+        ],
+        "max_zones": 3
+    }
+}

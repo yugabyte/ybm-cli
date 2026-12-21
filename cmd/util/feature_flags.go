@@ -35,6 +35,7 @@ const (
 	DR                            FeatureFlag = "DR"
 	BACKUP_REPLICATION_GCP_TARGET FeatureFlag = "BACKUP_REPLICATION_GCP_TARGET"
 	MULTI_ZONE_SUPPORT            FeatureFlag = "MULTI_ZONE_SUPPORT"
+	AWS_VPC_ZONE_IDS              FeatureFlag = "AWS_VPC_ZONE_IDS"
 )
 
 func (f FeatureFlag) String() string {
