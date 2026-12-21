@@ -109,6 +109,12 @@ var createVpcCmd = &cobra.Command{
 			}
 		}
 
+		if cmd.Flags().Changed("zone-ids") {
+			if cloud != "AWS" {
+				logrus.Fatal("zone-ids is only supported for AWS")
+			}
+		}
+
 		// If non-global CIDR, validate that there are different regions specified
 		regionMap := map[string]int{}
 		vpcRegionSpec := []ybmclient.VpcRegionSpec{}

@@ -135,6 +135,21 @@ gwenn-jp3       ACTIVE    AWS        ap-northeast-3\[10.7.0.0/24\]   0          
 				Expect(session.Out).Should(gbytes.Say("The VPC aws-zids is being created"))
 				session.Kill()
 			})
+
+			DescribeTable("should reject invalid zone-ids before calling the API",
+				func(expectedErr string, createArgs ...string) {
+					cmd := exec.Command(compiledCLIPath, append([]string{"vpc", "create", "--name", "aws-zids"}, createArgs...)...)
+					session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+					Expect(err).NotTo(HaveOccurred())
+					session.Wait(2)
+					Expect(session.Err).Should(gbytes.Say(expectedErr))
+					Expect(session.ExitCode()).To(Equal(1))
+					Expect(server.ReceivedRequests()).To(BeEmpty())
+					session.Kill()
+				},
+				Entry("for a cloud other than AWS", "zone-ids is only supported for AWS",
+					"--cloud-provider", "GCP", "--region", "us-west1", "--cidr", "10.9.0.0/24", "--zone-ids", "use1-az1"),
+			)
 		})
 	})
 
