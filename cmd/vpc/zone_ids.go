@@ -63,4 +63,5 @@ var listVpcZoneIdsCmd = &cobra.Command{
 func init() {
 	vpcZoneIdsCmd.AddCommand(listVpcZoneIdsCmd)
 	listVpcZoneIdsCmd.Flags().String("region", "", "[REQUIRED] AWS region, for example us-east-1.")
+	listVpcZoneIdsCmd.MarkFlagRequired("region")
 }
