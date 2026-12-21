@@ -116,6 +116,9 @@ var createVpcCmd = &cobra.Command{
 			if len(createRegions) != 1 {
 				logrus.Fatal("zone-ids requires exactly one region")
 			}
+			if len(createZoneIds) == 0 {
+				logrus.Fatal("zone-ids must not be empty")
+			}
 		}
 
 		// If non-global CIDR, validate that there are different regions specified
