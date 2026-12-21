@@ -36,6 +36,12 @@ type VpcZoneIdContext struct {
 	c ybmclient.AvailabilityZoneMapping
 }
 
+type VpcZoneIdsFullContext struct {
+	HeaderContext
+	Context
+	data ybmclient.AwsVpcZoneIdsData
+}
+
 func NewVpcZoneIdsFormat(source string) Format {
 	switch source {
 	case "table", "":
@@ -48,6 +54,15 @@ func NewVpcZoneIdsFormat(source string) Format {
 
 // VpcZoneIdsWrite renders the availability zones that can be chosen for an AWS VPC
 func VpcZoneIdsWrite(ctx Context, data ybmclient.AwsVpcZoneIdsData) error {
+	if ctx.Format.IsJSON() || ctx.Format.IsPrettyJson() {
+		fullCtx := &VpcZoneIdsFullContext{data: data}
+		fullCtx.Header = SubHeaderContext{}
+		render := func(format func(subContext SubContext) error) error {
+			return format(fullCtx)
+		}
+		return ctx.Write(fullCtx, render)
+	}
+
 	if ctx.Format.IsTable() {
 		fmt.Fprintf(ctx.Output, "%s: %d\n\n", maxZonesHeader, data.GetMaxZones())
 	}
@@ -85,4 +100,8 @@ func (c *VpcZoneIdContext) ZoneName() string {
 
 func (c *VpcZoneIdContext) MarshalJSON() ([]byte, error) {
 	return json.Marshal(c.c)
+}
+
+func (c *VpcZoneIdsFullContext) MarshalJSON() ([]byte, error) {
+	return json.Marshal(c.data)
 }

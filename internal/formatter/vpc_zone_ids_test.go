@@ -48,4 +48,8 @@ var _ = Describe("VPC zone IDs formatter", func() {
 	It("should show the max zones above the table", func() {
 		Expect(write("table")).To(HavePrefix("Max zones per VPC: 2\n\nZone ID"))
 	})
+
+	It("should write the whole object for json output", func() {
+		Expect(write("json")).To(Equal(`{"max_zones":2,"zones":[{"zone_id":"use1-az4","zone_name":"us-east-1a"},{"zone_id":"use1-az1","zone_name":"us-east-1c"}]}` + "\n"))
+	})
 })
