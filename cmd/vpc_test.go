@@ -153,6 +153,8 @@ gwenn-jp3       ACTIVE    AWS        ap-northeast-3\[10.7.0.0/24\]   0          
 					"--cloud-provider", "AWS", "--region", "us-east-1,us-west-2", "--cidr", "10.9.0.0/24,10.8.0.0/24", "--zone-ids", "use1-az1"),
 				Entry("for an empty list", "zone-ids must not be empty",
 					"--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24", "--zone-ids="),
+				Entry("for a zone name instead of a zone ID", `us-east-1a.{0,2} is not a valid availability zone ID`,
+					"--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24", "--zone-ids", "use1-az1,us-east-1a"),
 			)
 		})
 	})

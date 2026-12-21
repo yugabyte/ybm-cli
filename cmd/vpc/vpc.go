@@ -119,6 +119,11 @@ var createVpcCmd = &cobra.Command{
 			if len(createZoneIds) == 0 {
 				logrus.Fatal("zone-ids must not be empty")
 			}
+			for _, zoneId := range createZoneIds {
+				if err := util.ValidateAwsZoneId(zoneId); err != nil {
+					logrus.Fatal(err)
+				}
+			}
 		}
 
 		// If non-global CIDR, validate that there are different regions specified
