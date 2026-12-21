@@ -113,6 +113,9 @@ var createVpcCmd = &cobra.Command{
 			if cloud != "AWS" {
 				logrus.Fatal("zone-ids is only supported for AWS")
 			}
+			if len(createRegions) != 1 {
+				logrus.Fatal("zone-ids requires exactly one region")
+			}
 		}
 
 		// If non-global CIDR, validate that there are different regions specified

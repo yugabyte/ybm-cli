@@ -149,6 +149,8 @@ gwenn-jp3       ACTIVE    AWS        ap-northeast-3\[10.7.0.0/24\]   0          
 				},
 				Entry("for a cloud other than AWS", "zone-ids is only supported for AWS",
 					"--cloud-provider", "GCP", "--region", "us-west1", "--cidr", "10.9.0.0/24", "--zone-ids", "use1-az1"),
+				Entry("for more than one region", "zone-ids requires exactly one region",
+					"--cloud-provider", "AWS", "--region", "us-east-1,us-west-2", "--cidr", "10.9.0.0/24,10.8.0.0/24", "--zone-ids", "use1-az1"),
 			)
 		})
 	})
