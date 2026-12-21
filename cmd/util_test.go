@@ -46,6 +46,25 @@ var _ = Describe("Utils", func() {
 	})
 
 	Context("When", func() {
+		DescribeTable("validating an AWS availability zone ID",
+			func(zoneId string, valid bool) {
+				err := util.ValidateAwsZoneId(zoneId)
+				if valid {
+					Expect(err).ToNot(HaveOccurred())
+				} else {
+					Expect(err).To(MatchError(ContainSubstring("is not a valid availability zone ID")))
+				}
+			},
+			Entry("When zone ID use1-az1 is valid", "use1-az1", true),
+			Entry("When zone ID apne1-az14 is valid", "apne1-az14", true),
+			Entry("When zone name us-east-1a is not valid", "us-east-1a", false),
+			Entry("When uppercase zone ID USE1-AZ1 is not valid", "USE1-AZ1", false),
+			Entry("When zone ID with a space is not valid", " use1-az1", false),
+			Entry("When an empty zone ID is not valid", "", false),
+		)
+	})
+
+	Context("When", func() {
 		DescribeTable("validating the token", func(now time.Time, valid bool) {
 			token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 				"aud": "LoginJwt",

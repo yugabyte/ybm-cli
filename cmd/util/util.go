@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"regexp"
 	"strings"
 	"time"
 
@@ -126,6 +127,15 @@ func ValidateCIDR(cidr string) (bool, error) {
 		return false, fmt.Errorf("%s is not a valid CIDR", cidr)
 	}
 	return true, nil
+}
+
+var awsZoneIdPattern = regexp.MustCompile(`^[a-z0-9]+-az[0-9]+$`)
+
+func ValidateAwsZoneId(zoneId string) error {
+	if !awsZoneIdPattern.MatchString(zoneId) {
+		return fmt.Errorf("%q is not a valid availability zone ID. Use the zone ID, for example use1-az1, not the zone name. Run 'ybm vpc zone-ids list' to see the choices", zoneId)
+	}
+	return nil
 }
 
 func ExtractJwtClaims(tokenStr string) (jwt.MapClaims, error) {
