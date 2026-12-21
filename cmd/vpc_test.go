@@ -77,6 +77,31 @@ gwenn-jp3       ACTIVE    AWS        ap-northeast-3\[10.7.0.0/24\]   0          
 
 	})
 
+	Context("When listing VPCs with chosen zones", func() {
+		BeforeEach(func() {
+			statusCode = 200
+			err := loadJson("./test/fixtures/vpc-aws-zone-ids.json", &responseVPC)
+			Expect(err).ToNot(HaveOccurred())
+			server.AppendHandlers(
+				ghttp.CombineHandlers(
+					ghttp.VerifyRequest(http.MethodGet, vpcsPath),
+					ghttp.RespondWithJSONEncodedPtr(&statusCode, responseVPC),
+				),
+			)
+		})
+
+		It("should show the zones with the Zones field", func() {
+			cmd := exec.Command(compiledCLIPath, "vpc", "list", "-o", "table {{.Name}}\t{{.Zones}}")
+			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+			Expect(err).NotTo(HaveOccurred())
+			session.Wait(2)
+			Expect(session.Out).Should(gbytes.Say(`Name       Zones
+aws-zids   use1-az4\(us-east-1a\),use1-az1\(us-east-1b\)
+aws-auto   \n`))
+			session.Kill()
+		})
+	})
+
 	Context("When creating an AWS VPC with zone IDs", func() {
 
 		Context("and the AWS_VPC_ZONE_IDS feature flag is disabled", func() {
