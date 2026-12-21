@@ -155,6 +155,8 @@ gwenn-jp3       ACTIVE    AWS        ap-northeast-3\[10.7.0.0/24\]   0          
 					"--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24", "--zone-ids="),
 				Entry("for a zone name instead of a zone ID", `us-east-1a.{0,2} is not a valid availability zone ID`,
 					"--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24", "--zone-ids", "use1-az1,us-east-1a"),
+				Entry("for a repeated zone ID", "Zone IDs must be unique",
+					"--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24", "--zone-ids", "use1-az1,use1-az1"),
 			)
 		})
 	})
