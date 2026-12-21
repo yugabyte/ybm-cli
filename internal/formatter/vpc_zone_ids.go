@@ -17,6 +17,7 @@ package formatter
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/sirupsen/logrus"
 	ybmclient "github.com/yugabyte/yugabytedb-managed-go-client-internal"
@@ -26,6 +27,7 @@ const (
 	defaultVpcZoneIdsListing = "table {{.ZoneId}}\t{{.ZoneName}}"
 	zoneIdHeader             = "Zone ID"
 	zoneNameHeader           = "Zone Name"
+	maxZonesHeader           = "Max zones per VPC"
 )
 
 type VpcZoneIdContext struct {
@@ -46,6 +48,10 @@ func NewVpcZoneIdsFormat(source string) Format {
 
 // VpcZoneIdsWrite renders the availability zones that can be chosen for an AWS VPC
 func VpcZoneIdsWrite(ctx Context, data ybmclient.AwsVpcZoneIdsData) error {
+	if ctx.Format.IsTable() {
+		fmt.Fprintf(ctx.Output, "%s: %d\n\n", maxZonesHeader, data.GetMaxZones())
+	}
+
 	render := func(format func(subContext SubContext) error) error {
 		for _, zone := range data.GetZones() {
 			err := format(&VpcZoneIdContext{c: zone})

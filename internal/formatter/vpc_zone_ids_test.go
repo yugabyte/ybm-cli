@@ -44,4 +44,8 @@ var _ = Describe("VPC zone IDs formatter", func() {
 	It("should list the zones in the server's order", func() {
 		Expect(write("table")).To(ContainSubstring("Zone ID    Zone Name\nuse1-az4   us-east-1a\nuse1-az1   us-east-1c\n"))
 	})
+
+	It("should show the max zones above the table", func() {
+		Expect(write("table")).To(HavePrefix("Max zones per VPC: 2\n\nZone ID"))
+	})
 })
