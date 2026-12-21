@@ -121,6 +121,21 @@ use1-az4   us-east-1a`))
 				session.Kill()
 			})
 
+			It("should include the max zones in json output", func() {
+				server.AppendHandlers(
+					ghttp.CombineHandlers(
+						ghttp.VerifyRequest(http.MethodGet, zoneIdsPath),
+						ghttp.RespondWithJSONEncodedPtr(&statusCode, responseZoneIds),
+					),
+				)
+				cmd := exec.Command(compiledCLIPath, "vpc", "zone-ids", "list", "--region", "us-east-1", "-o", "json")
+				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+				Expect(err).NotTo(HaveOccurred())
+				session.Wait(2)
+				Expect(session.Out).Should(gbytes.Say(`{"max_zones":3,"zones":\[{"zone_id":"use1-az1","zone_name":"us-east-1b"},{"zone_id":"use1-az2","zone_name":"us-east-1c"},{"zone_id":"use1-az4","zone_name":"us-east-1a"}\]}`))
+				session.Kill()
+			})
+
 			It("should require the region", func() {
 				cmd := exec.Command(compiledCLIPath, "vpc", "zone-ids", "list")
 				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
