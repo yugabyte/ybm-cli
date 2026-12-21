@@ -119,6 +119,22 @@ gwenn-jp3       ACTIVE    AWS        ap-northeast-3\[10.7.0.0/24\]   0          
 				Expect(session.Out).Should(gbytes.Say(`aws-zids   ACTIVE    AWS        us-east-1\[10.9.0.0/24\]`))
 				session.Kill()
 			})
+
+			It("should not send zone_ids when the flag is not set", func() {
+				server.AppendHandlers(
+					ghttp.CombineHandlers(
+						ghttp.VerifyRequest(http.MethodPost, vpcsPath),
+						ghttp.VerifyJSON(`{"spec":{"name":"aws-zids","cloud":"AWS","region_specs":[{"region":"us-east-1","cidr":"10.9.0.0/24"}]}}`),
+						ghttp.RespondWithJSONEncodedPtr(&statusCode, responseVPCCreate),
+					),
+				)
+				cmd := exec.Command(compiledCLIPath, "vpc", "create", "--name", "aws-zids", "--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24")
+				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+				Expect(err).NotTo(HaveOccurred())
+				session.Wait(2)
+				Expect(session.Out).Should(gbytes.Say("The VPC aws-zids is being created"))
+				session.Kill()
+			})
 		})
 	})
 
