@@ -136,6 +136,27 @@ use1-az4   us-east-1a`))
 				session.Kill()
 			})
 
+			It("should show the API error", func() {
+				server.AppendHandlers(
+					ghttp.CombineHandlers(
+						ghttp.VerifyRequest(http.MethodGet, zoneIdsPath),
+						ghttp.RespondWithJSONEncoded(400, map[string]interface{}{
+							"error": map[string]interface{}{
+								"detail": "Availability zone ID selection is not enabled for this account.",
+								"status": 400,
+							},
+						}),
+					),
+				)
+				cmd := exec.Command(compiledCLIPath, "vpc", "zone-ids", "list", "--region", "us-east-1")
+				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+				Expect(err).NotTo(HaveOccurred())
+				session.Wait(2)
+				Expect(session.Err).Should(gbytes.Say("Availability zone ID selection is not enabled for this account."))
+				Expect(session.ExitCode()).To(Equal(1))
+				session.Kill()
+			})
+
 			It("should require the region", func() {
 				cmd := exec.Command(compiledCLIPath, "vpc", "zone-ids", "list")
 				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
