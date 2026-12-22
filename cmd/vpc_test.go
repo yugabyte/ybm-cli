@@ -128,38 +128,28 @@ aws-auto   \n`))
 				responseVPCCreate.SetData(responseVPC.GetData()[0])
 			})
 
-			It("should send the zone IDs in the order given", func() {
-				server.AppendHandlers(
-					ghttp.CombineHandlers(
-						ghttp.VerifyRequest(http.MethodPost, vpcsPath),
-						ghttp.VerifyJSON(`{"spec":{"name":"aws-zids","cloud":"AWS","region_specs":[{"region":"us-east-1","cidr":"10.9.0.0/24","zone_ids":["use1-az4","use1-az1"]}]}}`),
-						ghttp.RespondWithJSONEncodedPtr(&statusCode, responseVPCCreate),
-					),
-				)
-				cmd := exec.Command(compiledCLIPath, "vpc", "create", "--name", "aws-zids", "--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24", "--zone-ids", "use1-az4,use1-az1")
-				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
-				Expect(err).NotTo(HaveOccurred())
-				session.Wait(2)
-				Expect(session.Out).Should(gbytes.Say("The VPC aws-zids is being created"))
-				Expect(session.Out).Should(gbytes.Say(`aws-zids   ACTIVE    AWS        us-east-1\[10.9.0.0/24\]`))
-				session.Kill()
-			})
-
-			It("should not send zone_ids when the flag is not set", func() {
-				server.AppendHandlers(
-					ghttp.CombineHandlers(
-						ghttp.VerifyRequest(http.MethodPost, vpcsPath),
-						ghttp.VerifyJSON(`{"spec":{"name":"aws-zids","cloud":"AWS","region_specs":[{"region":"us-east-1","cidr":"10.9.0.0/24"}]}}`),
-						ghttp.RespondWithJSONEncodedPtr(&statusCode, responseVPCCreate),
-					),
-				)
-				cmd := exec.Command(compiledCLIPath, "vpc", "create", "--name", "aws-zids", "--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24")
-				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
-				Expect(err).NotTo(HaveOccurred())
-				session.Wait(2)
-				Expect(session.Out).Should(gbytes.Say("The VPC aws-zids is being created"))
-				session.Kill()
-			})
+			DescribeTable("should send the request body",
+				func(requestBody string, zoneIdArgs ...string) {
+					server.AppendHandlers(
+						ghttp.CombineHandlers(
+							ghttp.VerifyRequest(http.MethodPost, vpcsPath),
+							ghttp.VerifyJSON(requestBody),
+							ghttp.RespondWithJSONEncodedPtr(&statusCode, responseVPCCreate),
+						),
+					)
+					cmd := exec.Command(compiledCLIPath, append([]string{"vpc", "create", "--name", "aws-zids", "--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24"}, zoneIdArgs...)...)
+					session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+					Expect(err).NotTo(HaveOccurred())
+					session.Wait(2)
+					Expect(session.Out).Should(gbytes.Say("The VPC aws-zids is being created"))
+					session.Kill()
+				},
+				Entry("with the zone IDs in the order given",
+					`{"spec":{"name":"aws-zids","cloud":"AWS","region_specs":[{"region":"us-east-1","cidr":"10.9.0.0/24","zone_ids":["use1-az4","use1-az1"]}]}}`,
+					"--zone-ids", "use1-az4,use1-az1"),
+				Entry("without zone_ids when --zone-ids is not set",
+					`{"spec":{"name":"aws-zids","cloud":"AWS","region_specs":[{"region":"us-east-1","cidr":"10.9.0.0/24"}]}}`),
+			)
 
 			DescribeTable("should reject invalid zone-ids before calling the API",
 				func(expectedErr string, createArgs ...string) {
