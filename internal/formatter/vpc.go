@@ -29,6 +29,7 @@ const (
 	vpcRegionCIDRHeader = "Region[CIDR]"
 	vpcCIDRHeader       = "CIDR"
 	vpcPeeringHeader    = "Peerings"
+	vpcZonesHeader      = "Zones"
 )
 
 type VPCContext struct {
@@ -74,6 +75,7 @@ func NewVPCContext() *VPCContext {
 		"Provider":    providerHeader,
 		"Peerings":    vpcPeeringHeader,
 		"Clusters":    clustersHeader,
+		"Zones":       vpcZonesHeader,
 	}
 	return &VPCCtx
 }
@@ -110,6 +112,16 @@ func (c *VPCContext) RegionsCIDR() string {
 	}
 
 	return strings.Join(RegionsCIDRList, ",")
+}
+
+func (c *VPCContext) Zones() string {
+	var zonesList []string
+	for _, regionSpec := range c.c.GetSpec().RegionSpecs {
+		for _, zone := range regionSpec.GetZones() {
+			zonesList = append(zonesList, fmt.Sprintf("%s(%s)", zone.GetZoneId(), zone.GetZoneName()))
+		}
+	}
+	return strings.Join(zonesList, ",")
 }
 
 func (c *VPCContext) State() string {

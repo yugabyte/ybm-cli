@@ -40,6 +40,8 @@ var _ = Describe("VPC", func() {
 		responseVPC     openapi.SingleTenantVpcListResponse
 	)
 
+	const vpcsPath = "/api/public/v1/accounts/340af43a-8a7c-4659-9258-4876fd6a207b/projects/78d4459c-0f45-47a5-899a-45ddf43eba6e/vpcs"
+
 	BeforeEach(func() {
 		args = os.Args
 		os.Args = []string{}
@@ -75,9 +77,172 @@ gwenn-jp3       ACTIVE    AWS        ap-northeast-3\[10.7.0.0/24\]   0          
 
 	})
 
+	Context("When listing VPCs with chosen zones", func() {
+		BeforeEach(func() {
+			statusCode = 200
+			err := loadJson("./test/fixtures/vpc-aws-zone-ids.json", &responseVPC)
+			Expect(err).ToNot(HaveOccurred())
+			server.AppendHandlers(
+				ghttp.CombineHandlers(
+					ghttp.VerifyRequest(http.MethodGet, vpcsPath),
+					ghttp.RespondWithJSONEncodedPtr(&statusCode, responseVPC),
+				),
+			)
+		})
+
+		It("should show the zones with the Zones field", func() {
+			cmd := exec.Command(compiledCLIPath, "vpc", "list", "-o", "table {{.Name}}\t{{.Zones}}")
+			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+			Expect(err).NotTo(HaveOccurred())
+			session.Wait(2)
+			Expect(session.Out).Should(gbytes.Say(`Name       Zones
+aws-zids   use1-az4\(us-east-1a\),use1-az1\(us-east-1b\)
+aws-auto   \n`))
+			session.Kill()
+		})
+	})
+
+	Context("When creating an AWS VPC with zone IDs", func() {
+
+		Context("and the AWS_VPC_ZONE_IDS feature flag is disabled", func() {
+			It("should not recognize the zone-ids flag", func() {
+				cmd := exec.Command(compiledCLIPath, "vpc", "create", "--name", "aws-zids", "--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24", "--zone-ids", "use1-az1")
+				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+				Expect(err).NotTo(HaveOccurred())
+				session.Wait(2)
+				Expect(session.Err).Should(gbytes.Say("unknown flag: --zone-ids"))
+				Expect(server.ReceivedRequests()).To(BeEmpty())
+				session.Kill()
+			})
+		})
+
+		Context("and the AWS_VPC_ZONE_IDS feature flag is enabled", func() {
+			var responseVPCCreate openapi.SingleTenantVpcResponse
+
+			BeforeEach(func() {
+				os.Setenv("YBM_FF_AWS_VPC_ZONE_IDS", "true")
+				statusCode = 200
+				err := loadJson("./test/fixtures/vpc-aws-zone-ids.json", &responseVPC)
+				Expect(err).ToNot(HaveOccurred())
+				responseVPCCreate = *openapi.NewSingleTenantVpcResponse()
+				responseVPCCreate.SetData(responseVPC.GetData()[0])
+			})
+
+			DescribeTable("should send the request body",
+				func(requestBody string, zoneIdArgs ...string) {
+					server.AppendHandlers(
+						ghttp.CombineHandlers(
+							ghttp.VerifyRequest(http.MethodPost, vpcsPath),
+							ghttp.VerifyJSON(requestBody),
+							ghttp.RespondWithJSONEncodedPtr(&statusCode, responseVPCCreate),
+						),
+					)
+					cmd := exec.Command(compiledCLIPath, append([]string{"vpc", "create", "--name", "aws-zids", "--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24"}, zoneIdArgs...)...)
+					session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+					Expect(err).NotTo(HaveOccurred())
+					session.Wait(2)
+					Expect(session.Out).Should(gbytes.Say("The VPC aws-zids is being created"))
+					session.Kill()
+				},
+				Entry("with the zone IDs in the order given",
+					`{"spec":{"name":"aws-zids","cloud":"AWS","region_specs":[{"region":"us-east-1","cidr":"10.9.0.0/24","zone_ids":["use1-az4","use1-az1"]}]}}`,
+					"--zone-ids", "use1-az4,use1-az1"),
+				Entry("without zone_ids when --zone-ids is not set",
+					`{"spec":{"name":"aws-zids","cloud":"AWS","region_specs":[{"region":"us-east-1","cidr":"10.9.0.0/24"}]}}`),
+			)
+
+			DescribeTable("should reject invalid zone-ids before calling the API",
+				func(expectedErr string, createArgs ...string) {
+					cmd := exec.Command(compiledCLIPath, append([]string{"vpc", "create", "--name", "aws-zids"}, createArgs...)...)
+					session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+					Expect(err).NotTo(HaveOccurred())
+					session.Wait(2)
+					Expect(session.Err).Should(gbytes.Say(expectedErr))
+					Expect(session.ExitCode()).To(Equal(1))
+					Expect(server.ReceivedRequests()).To(BeEmpty())
+					session.Kill()
+				},
+				Entry("for a cloud other than AWS", "zone-ids is only supported for AWS",
+					"--cloud-provider", "GCP", "--region", "us-west1", "--cidr", "10.9.0.0/24", "--zone-ids", "use1-az1"),
+				Entry("for more than one region", "zone-ids requires exactly one region",
+					"--cloud-provider", "AWS", "--region", "us-east-1,us-west-2", "--cidr", "10.9.0.0/24,10.8.0.0/24", "--zone-ids", "use1-az1"),
+				Entry("for a zone name instead of a zone ID", `us-east-1a.{0,2} is not a valid availability zone ID`,
+					"--cloud-provider", "AWS", "--region", "us-east-1", "--cidr", "10.9.0.0/24", "--zone-ids", "use1-az1,us-east-1a"),
+			)
+		})
+	})
+
+	Context("When listing the zone IDs for an AWS VPC", func() {
+		const zoneIdsPath = vpcsPath + "/aws/regions/us-east-1/zone-ids"
+
+		Context("and the AWS_VPC_ZONE_IDS feature flag is disabled", func() {
+			It("should not show the zone-ids command", func() {
+				cmd := exec.Command(compiledCLIPath, "vpc", "--help")
+				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+				Expect(err).NotTo(HaveOccurred())
+				session.Wait(2)
+				Expect(session.Out).ShouldNot(gbytes.Say("zone-ids"))
+				session.Kill()
+			})
+		})
+
+		Context("and the AWS_VPC_ZONE_IDS feature flag is enabled", func() {
+			var responseZoneIds openapi.AwsVpcZoneIdsResponse
+
+			BeforeEach(func() {
+				os.Setenv("YBM_FF_AWS_VPC_ZONE_IDS", "true")
+				statusCode = 200
+				err := loadJson("./test/fixtures/vpc-aws-zone-ids-list.json", &responseZoneIds)
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should list the zones in the server's order with the max zones", func() {
+				server.AppendHandlers(
+					ghttp.CombineHandlers(
+						ghttp.VerifyRequest(http.MethodGet, zoneIdsPath),
+						ghttp.RespondWithJSONEncodedPtr(&statusCode, responseZoneIds),
+					),
+				)
+				cmd := exec.Command(compiledCLIPath, "vpc", "zone-ids", "list", "--region", "us-east-1")
+				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+				Expect(err).NotTo(HaveOccurred())
+				session.Wait(2)
+				Expect(session.Out).Should(gbytes.Say(`Max zones per VPC: 3
+
+Zone ID    Zone Name
+use1-az1   us-east-1b
+use1-az2   us-east-1c
+use1-az4   us-east-1a`))
+				session.Kill()
+			})
+
+			It("should show the API error", func() {
+				server.AppendHandlers(
+					ghttp.CombineHandlers(
+						ghttp.VerifyRequest(http.MethodGet, zoneIdsPath),
+						ghttp.RespondWithJSONEncoded(400, map[string]interface{}{
+							"error": map[string]interface{}{
+								"detail": "Availability zone ID selection is not enabled for this account.",
+								"status": 400,
+							},
+						}),
+					),
+				)
+				cmd := exec.Command(compiledCLIPath, "vpc", "zone-ids", "list", "--region", "us-east-1")
+				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+				Expect(err).NotTo(HaveOccurred())
+				session.Wait(2)
+				Expect(session.Err).Should(gbytes.Say("Availability zone ID selection is not enabled for this account."))
+				Expect(session.ExitCode()).To(Equal(1))
+				session.Kill()
+			})
+		})
+	})
+
 	AfterEach(func() {
 		os.Args = args
 		server.Close()
+		os.Unsetenv("YBM_FF_AWS_VPC_ZONE_IDS")
 	})
 
 })

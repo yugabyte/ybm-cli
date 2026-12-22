@@ -72,6 +72,7 @@ var listVpcCmd = &cobra.Command{
 
 var createRegions []string
 var createCidrs []string
+var createZoneIds []string
 var createVpcCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create a VPC in YugabyteDB Aeon",
@@ -108,6 +109,20 @@ var createVpcCmd = &cobra.Command{
 			}
 		}
 
+		if cmd.Flags().Changed("zone-ids") {
+			if cloud != "AWS" {
+				logrus.Fatal("zone-ids is only supported for AWS")
+			}
+			if len(createRegions) != 1 {
+				logrus.Fatal("zone-ids requires exactly one region")
+			}
+			for _, zoneId := range createZoneIds {
+				if err := util.ValidateAwsZoneId(zoneId); err != nil {
+					logrus.Fatal(err)
+				}
+			}
+		}
+
 		// If non-global CIDR, validate that there are different regions specified
 		regionMap := map[string]int{}
 		vpcRegionSpec := []ybmclient.VpcRegionSpec{}
@@ -126,6 +141,9 @@ var createVpcCmd = &cobra.Command{
 						logrus.Fatal(err)
 					}
 					spec.SetCidr(cidr)
+				}
+				if cmd.Flags().Changed("zone-ids") {
+					spec.SetZoneIds(createZoneIds)
 				}
 				vpcRegionSpec = append(vpcRegionSpec, spec)
 			}
@@ -251,7 +269,12 @@ func init() {
 	createVpcCmd.Flags().String("global-cidr", "", "[OPTIONAL] Global CIDR for the VPC.")
 	createVpcCmd.Flags().StringSliceVar(&createRegions, "region", []string{}, "[OPTIONAL] Region of the VPC.")
 	createVpcCmd.Flags().StringSliceVar(&createCidrs, "cidr", []string{}, "[OPTIONAL] CIDR of the VPC.")
+	if util.IsFeatureFlagEnabled(util.AWS_VPC_ZONE_IDS) {
+		createVpcCmd.Flags().StringSliceVar(&createZoneIds, "zone-ids", []string{}, "[OPTIONAL] AWS only. Availability zone IDs for the VPC's subnets, for example use1-az1,use1-az4. Run 'ybm vpc zone-ids list' to see the choices.")
+	}
 	createVpcCmd.MarkFlagsMutuallyExclusive("global-cidr", "cidr")
+
+	util.AddCommandIfFeatureFlag(VPCCmd, vpcZoneIdsCmd, util.AWS_VPC_ZONE_IDS)
 
 	VPCCmd.AddCommand(deleteVpcCmd)
 	deleteVpcCmd.Flags().String("name", "", "[REQUIRED] Name for the VPC.")
