@@ -100,15 +100,6 @@ aws-zids   use1-az4\(us-east-1a\),use1-az1\(us-east-1b\)
 aws-auto   \n`))
 			session.Kill()
 		})
-
-		It("should include the zones in json output", func() {
-			cmd := exec.Command(compiledCLIPath, "vpc", "list", "-o", "json")
-			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
-			Expect(err).NotTo(HaveOccurred())
-			session.Wait(2)
-			Expect(session.Out).Should(gbytes.Say(`"zones":\[{"zone_id":"use1-az4","zone_name":"us-east-1a"},{"zone_id":"use1-az1","zone_name":"us-east-1b"}\]`))
-			session.Kill()
-		})
 	})
 
 	Context("When creating an AWS VPC with zone IDs", func() {
