@@ -32,7 +32,7 @@ func regionInfoFlagDescription(includeBackupReplication bool) string {
 	if util.IsFeatureFlagEnabled(util.MULTI_ZONE_SUPPORT) {
 		args = append(args, "num-zones=<num-zones> (Multi-region SYNCHRONOUS with ZONE fault tolerance only)")
 	}
-	args = append(args, "disk-size-gb=<disk-size-gb>", "disk-iops=<disk-iops> (AWS only)")
+	args = append(args, "disk-size-gb=<disk-size-gb>", "disk-iops=<disk-iops> (AWS, GCP Hyperdisk Balanced or Azure Premium SSD v2 only)")
 	if includeBackupReplication && util.IsFeatureFlagEnabled(util.BACKUP_REPLICATION_GCP_TARGET) {
 		args = append(args, "backup-replication-gcp-target=<gcp-target>")
 	}

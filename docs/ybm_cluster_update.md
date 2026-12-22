@@ -21,7 +21,7 @@ ybm cluster update [flags]
   -f, --force                     Bypass the prompt for non-interactive usage
   -h, --help                      help for update
       --new-name string           [OPTIONAL] The new name to be given to the cluster.
-      --region-info stringArray   Region information for the cluster, provided as key-value pairs. Arguments are region=<region-name>,num-nodes=<number-of-nodes>,vpc=<vpc-name>,num-cores=<num-cores>,disk-size-gb=<disk-size-gb>,disk-iops=<disk-iops> (AWS only). region, num-nodes, num-cores, disk-size-gb are required. Specify one --region-info flag for each region in the cluster.
+      --region-info stringArray   Region information for the cluster, provided as key-value pairs. Arguments are region=<region-name>,num-nodes=<number-of-nodes>,vpc=<vpc-name>,num-cores=<num-cores>,disk-size-gb=<disk-size-gb>,disk-iops=<disk-iops> (AWS, GCP Hyperdisk Balanced or Azure Premium SSD v2 only). region, num-nodes, num-cores, disk-size-gb are required. Specify one --region-info flag for each region in the cluster.
 ```
 
 ### Options inherited from parent commands
