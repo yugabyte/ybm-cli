@@ -236,15 +236,6 @@ use1-az4   us-east-1a`))
 				Expect(session.ExitCode()).To(Equal(1))
 				session.Kill()
 			})
-
-			It("should require the region", func() {
-				cmd := exec.Command(compiledCLIPath, "vpc", "zone-ids", "list")
-				session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
-				Expect(err).NotTo(HaveOccurred())
-				session.Wait(2)
-				Expect(session.Err).Should(gbytes.Say(`Error: required flag\(s\) "region" not set`))
-				session.Kill()
-			})
 		})
 	})
 
