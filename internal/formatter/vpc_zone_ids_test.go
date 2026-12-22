@@ -52,4 +52,8 @@ var _ = Describe("VPC zone IDs formatter", func() {
 	It("should write the whole object for json output", func() {
 		Expect(write("json")).To(Equal(`{"max_zones":2,"zones":[{"zone_id":"use1-az4","zone_name":"us-east-1a"},{"zone_id":"use1-az1","zone_name":"us-east-1c"}]}` + "\n"))
 	})
+
+	It("should write each zone for a custom json format", func() {
+		Expect(write("{{json .}}")).To(Equal(`{"zone_id":"use1-az4","zone_name":"us-east-1a"}` + "\n" + `{"zone_id":"use1-az1","zone_name":"us-east-1c"}` + "\n"))
+	})
 })
