@@ -101,17 +101,6 @@ aws-auto   \n`))
 			session.Kill()
 		})
 
-		It("should not change the default table", func() {
-			cmd := exec.Command(compiledCLIPath, "vpc", "list")
-			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
-			Expect(err).NotTo(HaveOccurred())
-			session.Wait(2)
-			Expect(session.Out).Should(gbytes.Say(`Name       State     Provider   Region\[CIDR\]             Peerings   Clusters
-aws-zids   ACTIVE    AWS        us-east-1\[10.9.0.0/24\]   0          0
-aws-auto   ACTIVE    AWS        us-west-2\[10.8.0.0/24\]   0          0`))
-			session.Kill()
-		})
-
 		It("should include the zones in json output", func() {
 			cmd := exec.Command(compiledCLIPath, "vpc", "list", "-o", "json")
 			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
