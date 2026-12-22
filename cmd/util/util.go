@@ -129,6 +129,7 @@ func ValidateCIDR(cidr string) (bool, error) {
 	return true, nil
 }
 
+// awsZoneIdPattern mirrors the API's zone_id pattern. Update it if that changes.
 var awsZoneIdPattern = regexp.MustCompile(`^[a-z0-9]+-az[0-9]+$`)
 
 func ValidateAwsZoneId(zoneId string) error {
