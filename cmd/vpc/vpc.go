@@ -116,18 +116,10 @@ var createVpcCmd = &cobra.Command{
 			if len(createRegions) != 1 {
 				logrus.Fatal("zone-ids requires exactly one region")
 			}
-			if len(createZoneIds) == 0 {
-				logrus.Fatal("zone-ids must not be empty")
-			}
-			zoneIdSet := map[string]bool{}
 			for _, zoneId := range createZoneIds {
 				if err := util.ValidateAwsZoneId(zoneId); err != nil {
 					logrus.Fatal(err)
 				}
-				if zoneIdSet[zoneId] {
-					logrus.Fatal("Zone IDs must be unique")
-				}
-				zoneIdSet[zoneId] = true
 			}
 		}
 
