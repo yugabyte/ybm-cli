@@ -241,6 +241,76 @@ var createVpcPeeringCmd = &cobra.Command{
 	},
 }
 
+var updateVpcPeeringCmd = &cobra.Command{
+	Use:   "update",
+	Short: "Update the application VPC CIDRs of a VPC peering",
+	Long: `Update the application VPC CIDRs of a VPC peering in YugabyteDB Aeon.
+
+--app-vpc-cidr replaces the full list. To keep a CIDR, include it.
+Applications in a removed CIDR lose access to your clusters at once, and their open connections close.
+If an update fails, the peering goes to UPDATE_FAILED. Run the same command again to retry it, or delete the peering.`,
+	Run: func(cmd *cobra.Command, args []string) {
+		vpcPeeringName, _ := cmd.Flags().GetString("name")
+		appVpcCidr, _ := cmd.Flags().GetString("app-vpc-cidr")
+		appVpcCidrs, err := parseAppVpcCidrs(appVpcCidr)
+		if err != nil {
+			logrus.Fatal(err)
+		}
+
+		authApi, err := ybmAuthClient.NewAuthApiClient()
+		if err != nil {
+			logrus.Fatal(ybmAuthClient.GetApiErrorDetails(err))
+		}
+		authApi.GetInfo("", "")
+
+		resp, r, err := authApi.ListVpcPeerings().Execute()
+		if err != nil {
+			logrus.Errorf("Full HTTP response: %v", r)
+			logrus.Fatal(ybmAuthClient.GetApiErrorDetails(err))
+		}
+		vpcPeering, err := findVpcPeering(resp.Data, vpcPeeringName)
+		if err != nil {
+			logrus.Fatalf("Error: %s\n", err)
+		}
+		vpcPeeringID := vpcPeering.Info.Id
+		ybVpcID := vpcPeering.Spec.InternalYugabyteVpcId
+
+		editSpec := *ybmclient.NewEditVpcPeeringSpec(*ybmclient.NewEditCustomerVpcSpec(appVpcCidrs))
+		vpcPeeringResp, response, err := authApi.EditVpcPeering(vpcPeeringID).EditVpcPeeringSpec(editSpec).Execute()
+		if err != nil {
+			logrus.Debugf("Full HTTP response: %v", response)
+			logrus.Fatal(ybmAuthClient.GetApiErrorDetails(err))
+		}
+
+		msg := fmt.Sprintf("The VPC peering %s is being updated", formatter.Colorize(vpcPeeringName, formatter.GREEN_COLOR))
+
+		if viper.GetBool("wait") {
+			returnStatus, err := authApi.WaitForTaskCompletion(ybVpcID, "", ybmclient.TASKTYPEENUM_EDIT_VPC_PEERING, []string{"FAILED", "SUCCEEDED"}, msg)
+			if err != nil {
+				logrus.Fatalf("error when getting task status: %s", err)
+			}
+			if returnStatus != "SUCCEEDED" {
+				logrus.Fatalf("Operation failed with error: %s. The peering is in UPDATE_FAILED. Run the same command again to retry, or delete the peering.", returnStatus)
+			}
+			fmt.Printf("The VPC peering %s has been updated\n", formatter.Colorize(vpcPeeringName, formatter.GREEN_COLOR))
+
+			vpcPeeringResp, response, err = authApi.GetVpcPeering(vpcPeeringID).Execute()
+			if err != nil {
+				logrus.Errorf("Full HTTP response: %v", response)
+				logrus.Fatal(ybmAuthClient.GetApiErrorDetails(err))
+			}
+		} else {
+			fmt.Println(msg)
+		}
+
+		vpcPeeringCtx := formatter.Context{
+			Output: os.Stdout,
+			Format: formatter.NewVPCPeeringFormat(viper.GetString("output")),
+		}
+		formatter.VPCPeeringWrite(vpcPeeringCtx, []ybmclient.VpcPeeringData{vpcPeeringResp.GetData()})
+	},
+}
+
 var deleteVpcPeeringCmd = &cobra.Command{
 	Use:   "delete",
 	Short: "Delete VPC peering",
@@ -316,6 +386,13 @@ func init() {
 	createVpcPeeringCmd.Flags().String("app-vpc-account-id", "", "[OPTIONAL] Account ID of the application VPC. Required for AWS. Not applicable for GCP.")
 	createVpcPeeringCmd.Flags().String("app-vpc-id", "", "[OPTIONAL] ID of the application VPC. Required for AWS. Not applicable for GCP.")
 	createVpcPeeringCmd.Flags().String("app-vpc-region", "", "[OPTIONAL] Region of the application VPC. Required for AWS. Not applicable for GCP.")
+
+	VPCPeeringCmd.AddCommand(updateVpcPeeringCmd)
+	updateVpcPeeringCmd.Flags().SortFlags = false
+	updateVpcPeeringCmd.Flags().String("name", "", "[REQUIRED] Name of the VPC peering.")
+	updateVpcPeeringCmd.MarkFlagRequired("name")
+	updateVpcPeeringCmd.Flags().String("app-vpc-cidr", "", "[REQUIRED] Comma-separated list of all the application VPC CIDRs. It replaces the current list.")
+	updateVpcPeeringCmd.MarkFlagRequired("app-vpc-cidr")
 
 	VPCPeeringCmd.AddCommand(deleteVpcPeeringCmd)
 	deleteVpcPeeringCmd.Flags().String("name", "", "[REQUIRED] Name for the VPC peering.")

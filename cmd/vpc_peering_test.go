@@ -149,6 +149,87 @@ p1        AWS        vpc-b                     10.2.0.0/16               yb-vpc 
 		})
 	})
 
+	Context("When updating a peering", func() {
+
+		updateArgs := func(cidr string) []string {
+			return []string{"vpc", "peering", "update", "--name", "p1", "--app-vpc-cidr", cidr}
+		}
+
+		listHandler := func() http.HandlerFunc {
+			current := `{"external_vpc_id":"vpc-app","cloud_provider_project":"123456789012","cidr":"10.0.0.0/16","cidrs":["10.0.0.0/16"],"cloud_info":{"code":"AWS","region":"us-west-2"}}`
+			return ghttp.CombineHandlers(
+				ghttp.VerifyRequest(http.MethodGet, projectPath+"/vpc-peerings"),
+				ghttp.RespondWith(http.StatusOK, `{"data":[`+peeringJSON(current)+`]}`, jsonHeader),
+			)
+		}
+
+		It("should send the full list in cidrs", func() {
+			updated := `{"external_vpc_id":"vpc-app","cloud_provider_project":"123456789012","cidr":"10.0.0.0/16","cidrs":["10.0.0.0/16","10.2.0.0/16"],"cloud_info":{"code":"AWS","region":"us-west-2"}}`
+			server.AppendHandlers(
+				listHandler(),
+				ghttp.CombineHandlers(
+					ghttp.VerifyRequest(http.MethodPatch, projectPath+"/vpc-peerings/peering-id"),
+					ghttp.VerifyJSON(`{"customer_vpc":{"cidrs":["10.0.0.0/16","10.2.0.0/16"]}}`),
+					ghttp.RespondWith(http.StatusOK, `{"data":`+peeringJSON(updated)+`}`, jsonHeader),
+				),
+			)
+			cmd := exec.Command(compiledCLIPath, updateArgs("10.0.0.0/16, 10.2.0.0/16")...)
+			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+			Expect(err).NotTo(HaveOccurred())
+			session.Wait(2)
+			Expect(session.Out).Should(gbytes.Say(`The VPC peering p1 is being updated`))
+			Expect(session.Out).Should(gbytes.Say(`10.0.0.0/16,10.2.0.0/16`))
+			Expect(session.ExitCode()).To(Equal(0))
+			session.Kill()
+		})
+
+		It("should show the API error, for example when the peering is busy", func() {
+			server.AppendHandlers(
+				listHandler(),
+				ghttp.CombineHandlers(
+					ghttp.VerifyRequest(http.MethodPatch, projectPath+"/vpc-peerings/peering-id"),
+					ghttp.RespondWith(http.StatusConflict, `{"error":{"detail":"The VPC peering p1 is being updated","status":409}}`, jsonHeader),
+				),
+			)
+			cmd := exec.Command(compiledCLIPath, updateArgs("10.0.0.0/16")...)
+			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+			Expect(err).NotTo(HaveOccurred())
+			session.Wait(2)
+			Expect(session.Err).Should(gbytes.Say(`The VPC peering p1 is being updated`))
+			Expect(session.ExitCode()).NotTo(Equal(0))
+			session.Kill()
+		})
+
+		It("should fail when the peering does not exist", func() {
+			server.AppendHandlers(listHandler())
+			cmd := exec.Command(compiledCLIPath, "vpc", "peering", "update", "--name", "nope", "--app-vpc-cidr", "10.0.0.0/16")
+			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+			Expect(err).NotTo(HaveOccurred())
+			session.Wait(2)
+			Expect(session.Err).Should(gbytes.Say(`Unable to find VpcPeering nope`))
+			session.Kill()
+		})
+
+		It("should reject a bad CIDR before calling the API", func() {
+			cmd := exec.Command(compiledCLIPath, updateArgs("10.0.0.0/16,10.2.0.0")...)
+			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+			Expect(err).NotTo(HaveOccurred())
+			session.Wait(2)
+			Expect(session.Err).Should(gbytes.Say(`10.2.0.0 is not a valid CIDR`))
+			Expect(server.ReceivedRequests()).To(BeEmpty())
+			session.Kill()
+		})
+
+		It("should require app-vpc-cidr", func() {
+			cmd := exec.Command(compiledCLIPath, "vpc", "peering", "update", "--name", "p1")
+			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+			Expect(err).NotTo(HaveOccurred())
+			session.Wait(2)
+			Expect(session.Err).Should(gbytes.Say(`required flag\(s\) "app-vpc-cidr" not set`))
+			session.Kill()
+		})
+	})
+
 	AfterEach(func() {
 		os.Args = args
 		server.Close()
