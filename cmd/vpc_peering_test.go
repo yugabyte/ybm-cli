@@ -149,7 +149,28 @@ p1        AWS        vpc-b                     10.2.0.0/16               yb-vpc 
 		})
 	})
 
+	Context("When updating a peering and the VPC_PEERING_UPDATE feature flag is disabled", func() {
+		It("should not have the update command", func() {
+			os.Unsetenv("YBM_FF_VPC_PEERING_UPDATE")
+			cmd := exec.Command(compiledCLIPath, "vpc", "peering", "update", "--name", "p1", "--app-vpc-cidr", "10.0.0.0/16")
+			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+			Expect(err).NotTo(HaveOccurred())
+			session.Wait(2)
+			Expect(session.Err).Should(gbytes.Say(`unknown flag: --name`))
+			Expect(server.ReceivedRequests()).To(BeEmpty())
+			session.Kill()
+		})
+	})
+
 	Context("When updating a peering", func() {
+
+		BeforeEach(func() {
+			os.Setenv("YBM_FF_VPC_PEERING_UPDATE", "true")
+		})
+
+		AfterEach(func() {
+			os.Unsetenv("YBM_FF_VPC_PEERING_UPDATE")
+		})
 
 		updateArgs := func(cidr string) []string {
 			return []string{"vpc", "peering", "update", "--name", "p1", "--app-vpc-cidr", cidr}

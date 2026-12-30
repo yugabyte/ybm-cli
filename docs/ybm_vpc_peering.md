@@ -35,5 +35,4 @@ ybm vpc peering [flags]
 * [ybm vpc peering create](ybm_vpc_peering_create.md)	 - Create VPC peering
 * [ybm vpc peering delete](ybm_vpc_peering_delete.md)	 - Delete VPC peering
 * [ybm vpc peering list](ybm_vpc_peering_list.md)	 - List VPC peerings
-* [ybm vpc peering update](ybm_vpc_peering_update.md)	 - Update the application VPC CIDRs of a VPC peering
 
