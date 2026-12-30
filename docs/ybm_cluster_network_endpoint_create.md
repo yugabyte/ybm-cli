@@ -16,7 +16,7 @@ ybm cluster network endpoint create [flags]
       --accessibility-type string    [REQUIRED] The accessibility of the endpoint. Valid options are PUBLIC, PRIVATE and PRIVATE_SERVICE_ENDPOINT.
   -h, --help                         help for create
       --region string                [REQUIRED] The region of the endpoint.
-      --security-principals string   [OPTIONAL] The list of security principals that have access to this endpoint. Required for private service endpoints.  Accepts a comma separated list. E.g.: arn:aws:iam::account_id1:root,arn:aws:iam::account_id2:root
+      --security-principals string   [OPTIONAL] The list of security principals that have access to this endpoint. Required for private service endpoints. Accepts a comma separated list. AWS: IAM principal ARNs, e.g. arn:aws:iam::account_id1:root,arn:aws:iam::account_id2:root. GCP: project IDs, e.g. my-gcp-project-1,my-gcp-project-2
 ```
 
 ### Options inherited from parent commands
