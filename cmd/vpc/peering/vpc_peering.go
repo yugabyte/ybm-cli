@@ -48,7 +48,8 @@ func findVpcPeering(vpcPeerings []ybmclient.VpcPeeringData, name string) (ybmcli
 	return ybmclient.VpcPeeringData{}, errors.New("Unable to find VpcPeering " + name)
 }
 
-// parseAppVpcCidrs splits a comma-separated list of CIDRs and validates each one.
+// parseAppVpcCidrs splits a comma-separated list of CIDRs and validates each one. More than one
+// CIDR needs the VPC_PEERING_UPDATE feature flag.
 func parseAppVpcCidrs(value string) ([]string, error) {
 	cidrs := []string{}
 	for _, cidr := range strings.Split(value, ",") {
@@ -60,6 +61,9 @@ func parseAppVpcCidrs(value string) ([]string, error) {
 			return nil, err
 		}
 		cidrs = append(cidrs, cidr)
+	}
+	if len(cidrs) > 1 && !util.IsFeatureFlagEnabled(util.VPC_PEERING_UPDATE) {
+		return nil, errors.New("app-vpc-cidr with more than one CIDR is currently not supported")
 	}
 	return cidrs, nil
 }

@@ -96,7 +96,20 @@ var _ = Describe("VPC peering", func() {
 			session.Kill()
 		})
 
+		It("should reject a list when the VPC_PEERING_UPDATE feature flag is disabled", func() {
+			os.Unsetenv("YBM_FF_VPC_PEERING_UPDATE")
+			cmd := exec.Command(compiledCLIPath, createArgs("10.0.0.0/16,10.1.0.0/16")...)
+			session, err := gexec.Start(cmd, GinkgoWriter, GinkgoWriter)
+			Expect(err).NotTo(HaveOccurred())
+			session.Wait(2)
+			Expect(session.Err).Should(gbytes.Say(`app-vpc-cidr with more than one CIDR is currently not supported`))
+			Expect(server.ReceivedRequests()).Should(BeEmpty())
+			session.Kill()
+		})
+
 		It("should send a comma-separated list in cidrs", func() {
+			os.Setenv("YBM_FF_VPC_PEERING_UPDATE", "true")
+			defer os.Unsetenv("YBM_FF_VPC_PEERING_UPDATE")
 			customerVpc := `{"external_vpc_id":"vpc-app","cloud_provider_project":"123456789012","cidrs":["10.0.0.0/16","10.1.0.0/16"],"cloud_info":{"code":"AWS","region":"us-west-2"}}`
 			appendCreateHandlers(customerVpc)
 			cmd := exec.Command(compiledCLIPath, createArgs("10.0.0.0/16, 10.1.0.0/16")...)
