@@ -15,7 +15,7 @@ ybm cluster network endpoint update [flags]
 ```
       --endpoint-id string           [REQUIRED] The ID of the endpoint
   -h, --help                         help for update
-      --security-principals string   [OPTIONAL] The list of security principals that have access to this endpoint. Required for private service endpoints.  Accepts a comma separated list. E.g.: arn:aws:iam::account_id1:root,arn:aws:iam::account_id2:root
+      --security-principals string   [OPTIONAL] The list of security principals that have access to this endpoint. Required for private service endpoints. Accepts a comma separated list. AWS: IAM principal ARNs, e.g. arn:aws:iam::account_id1:root,arn:aws:iam::account_id2:root. GCP: project IDs, e.g. my-gcp-project-1,my-gcp-project-2
 ```
 
 ### Options inherited from parent commands
