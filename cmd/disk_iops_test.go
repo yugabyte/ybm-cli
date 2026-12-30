@@ -216,21 +216,36 @@ var _ = Describe("Disk IOPS", func() {
 			Entry("on Azure Premium SSD v1", "AZURE", nil, "-"),
 		)
 
-		It(operation.name+" shows the API's error when it rejects disk-iops", func() {
+		DescribeTable(operation.name+" sends invalid disk-iops and shows the API's error", func(requested int) {
 			setupServer("GCP", nil)
-			message := "Disk IOPS must be a multiple of 1000"
+			message := "Disk IOPS are not valid"
 			reject := ghttp.CombineHandlers(captureRequest, ghttp.RespondWithJSONEncoded(http.StatusBadRequest,
 				map[string]interface{}{"error": map[string]interface{}{"detail": message, "status": 400}}))
 			for _, path := range []string{clustersPath, clusterPath, readReplicaPath} {
 				server.RouteToHandler(http.MethodPost, path, reject)
 				server.RouteToHandler(http.MethodPut, path, reject)
 			}
-			session := operation.run("GCP", operation.options+",disk-iops=4100")
+			session := operation.run("GCP", fmt.Sprintf("%s,disk-iops=%d", operation.options, requested))
 			Expect(session).To(gexec.Exit(1))
-			Expect(operation.nodeInfo()).To(HaveKeyWithValue("disk_iops", BeNumerically("==", 4100)))
+			Expect(operation.nodeInfo()).To(HaveKeyWithValue("disk_iops", BeNumerically("==", requested)))
 			Expect(string(session.Err.Contents())).To(ContainSubstring(message))
-		})
+		},
+			Entry("not a multiple of 1000", 4100),
+			Entry("zero", 0),
+			Entry("negative", -1000),
+		)
 	}
+
+	DescribeTable("read replica commands reject disk-iops that does not fit the API field",
+		func(operation func(cloud string, replica string) *gexec.Session) {
+			setupServer("GCP", nil)
+			session := operation("GCP", replicaInfo+",disk-iops=4294970296")
+			Expect(string(session.Err.Contents())).To(ContainSubstring("disk-iops value 4294970296 is out of range"))
+			Expect(requestBody).To(BeNil())
+		},
+		Entry("read replica create", createReplica),
+		Entry("read replica update", updateReplica),
+	)
 
 	DescribeTable("help says which disks accept disk-iops",
 		func(args ...string) {

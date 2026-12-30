@@ -122,10 +122,11 @@ func ParseReplicaOpts(authApi *ybmAuthClient.AuthApiClient, replicaOpts []string
 					spec.NodeInfo.Get().DiskSizeGb = int32(n)
 				}
 			case "disk-iops":
-				if n > 0 && n <= math.MaxInt32 {
-					iops := int32(n)
-					spec.NodeInfo.Get().DiskIops.Set(&iops)
+				if n < math.MinInt32 || n > math.MaxInt32 {
+					return nil, fmt.Errorf("disk-iops value %s is out of range", val)
 				}
+				iops := int32(n)
+				spec.NodeInfo.Get().DiskIops.Set(&iops)
 			// Keeping code as temp. backward compatibility
 			case "code", "cloud-provider":
 				if string(primaryClusterCloud) != val {
