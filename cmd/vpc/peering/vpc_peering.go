@@ -248,7 +248,7 @@ var updateVpcPeeringCmd = &cobra.Command{
 
 --app-vpc-cidr replaces the full list. To keep a CIDR, include it.
 Applications in a removed CIDR lose access to your clusters at once, and their open connections close.
-If an update fails, the peering goes to UPDATE_FAILED. Run the same command again to retry it, or delete the peering.`,
+If an update fails, the peering goes to UPDATE_FAILED. Run the same command again to retry it.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		vpcPeeringName, _ := cmd.Flags().GetString("name")
 		appVpcCidr, _ := cmd.Flags().GetString("app-vpc-cidr")
@@ -290,7 +290,7 @@ If an update fails, the peering goes to UPDATE_FAILED. Run the same command agai
 				logrus.Fatalf("error when getting task status: %s", err)
 			}
 			if returnStatus != "SUCCEEDED" {
-				logrus.Fatalf("Operation failed with error: %s. The peering is in UPDATE_FAILED. Run the same command again to retry, or delete the peering.", returnStatus)
+				logrus.Fatalf("Operation failed with error: %s. The peering is in UPDATE_FAILED. Run the same command again to retry it.", returnStatus)
 			}
 			fmt.Printf("The VPC peering %s has been updated\n", formatter.Colorize(vpcPeeringName, formatter.GREEN_COLOR))
 

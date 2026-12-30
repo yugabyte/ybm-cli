@@ -8,7 +8,7 @@ Update the application VPC CIDRs of a VPC peering in YugabyteDB Aeon.
 
 --app-vpc-cidr replaces the full list. To keep a CIDR, include it.
 Applications in a removed CIDR lose access to your clusters at once, and their open connections close.
-If an update fails, the peering goes to UPDATE_FAILED. Run the same command again to retry it, or delete the peering.
+If an update fails, the peering goes to UPDATE_FAILED. Run the same command again to retry it.
 
 ```
 ybm vpc peering update [flags]
