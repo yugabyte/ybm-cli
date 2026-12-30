@@ -733,6 +733,10 @@ func (a *AuthApiClient) ListVpcPeerings() ybmclient.ApiListVpcPeeringsRequest {
 	return a.ApiClient.NetworkApi.ListVpcPeerings(a.ctx, a.AccountID, a.ProjectID)
 }
 
+func (a *AuthApiClient) EditVpcPeering(vpcPeeringId string) ybmclient.ApiEditVpcPeeringRequest {
+	return a.ApiClient.NetworkApi.EditVpcPeering(a.ctx, a.AccountID, a.ProjectID, vpcPeeringId)
+}
+
 func (a *AuthApiClient) DeleteVpcPeering(vpcPeeringId string) ybmclient.ApiDeleteVpcPeeringRequest {
 	return a.ApiClient.NetworkApi.DeleteVpcPeering(a.ctx, a.AccountID, a.ProjectID, vpcPeeringId)
 }
