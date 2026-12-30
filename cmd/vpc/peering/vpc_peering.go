@@ -19,6 +19,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/sirupsen/logrus"
 	"github.com/spf13/cobra"
@@ -45,6 +46,35 @@ func findVpcPeering(vpcPeerings []ybmclient.VpcPeeringData, name string) (ybmcli
 		}
 	}
 	return ybmclient.VpcPeeringData{}, errors.New("Unable to find VpcPeering " + name)
+}
+
+// parseAppVpcCidrs splits a comma-separated list of CIDRs and validates each one. More than one
+// CIDR needs the VPC_PEERING_UPDATE feature flag.
+func parseAppVpcCidrs(value string) ([]string, error) {
+	cidrs := []string{}
+	for _, cidr := range strings.Split(value, ",") {
+		cidr = strings.TrimSpace(cidr)
+		if cidr == "" {
+			return nil, fmt.Errorf("app-vpc-cidr has an empty item: %q", value)
+		}
+		if valid, err := util.ValidateCIDR(cidr); !valid {
+			return nil, err
+		}
+		cidrs = append(cidrs, cidr)
+	}
+	if len(cidrs) > 1 && !util.IsFeatureFlagEnabled(util.VPC_PEERING_UPDATE) {
+		return nil, errors.New("app-vpc-cidr with more than one CIDR is currently not supported")
+	}
+	return cidrs, nil
+}
+
+// setAppVpcCidrs always sends all CIDRs in cidrs. One CIDR also goes in cidr, so that servers
+// without cidrs still accept it.
+func setAppVpcCidrs(spec *ybmclient.CustomerVpcSpec, cidrs []string) {
+	spec.SetCidrs(cidrs)
+	if len(cidrs) == 1 {
+		spec.SetCidr(cidrs[0])
+	}
 }
 
 var listVpcPeeringCmd = &cobra.Command{
@@ -118,12 +148,13 @@ var createVpcPeeringCmd = &cobra.Command{
 				logrus.Fatal("Could not create VPC peering: app-vpc-cidr is required for AWS.")
 				return
 			}
-			if valid, err := util.ValidateCIDR(appVpcCidr); !valid {
+			appVpcCidrs, err := parseAppVpcCidrs(appVpcCidr)
+			if err != nil {
 				logrus.Fatal(err)
 			}
 			applicationVPCSpec = ybmclient.NewCustomerVpcSpec(appVpcID, appAccountID, *ybmclient.NewVpcCloudInfo(ybmclient.CloudEnum(appCloud)))
 			applicationVPCSpec.CloudInfo.SetRegion(appVpcRegion)
-			applicationVPCSpec.SetCidr(appVpcCidr)
+			setAppVpcCidrs(applicationVPCSpec, appVpcCidrs)
 
 		} else if appCloud == "GCP" {
 			appProjectID, _ := cmd.Flags().GetString("app-vpc-project-id")
@@ -140,10 +171,11 @@ var createVpcPeeringCmd = &cobra.Command{
 			// app vpc cidr is optional for GCP
 			appVpcCidr, _ := cmd.Flags().GetString("app-vpc-cidr")
 			if appVpcCidr != "" {
-				if valid, err := util.ValidateCIDR(appVpcCidr); !valid {
+				appVpcCidrs, err := parseAppVpcCidrs(appVpcCidr)
+				if err != nil {
 					logrus.Fatal(err)
 				}
-				applicationVPCSpec.SetCidr(appVpcCidr)
+				setAppVpcCidrs(applicationVPCSpec, appVpcCidrs)
 			}
 
 		} else {
@@ -209,6 +241,76 @@ var createVpcPeeringCmd = &cobra.Command{
 			Format: formatter.NewVPCPeeringFormat(viper.GetString("output")),
 		}
 
+		formatter.VPCPeeringWrite(vpcPeeringCtx, []ybmclient.VpcPeeringData{vpcPeeringResp.GetData()})
+	},
+}
+
+var updateVpcPeeringCmd = &cobra.Command{
+	Use:   "update",
+	Short: "Update the application VPC CIDRs of a VPC peering",
+	Long: `Update the application VPC CIDRs of a VPC peering in YugabyteDB Aeon.
+
+--app-vpc-cidr replaces the full list. To keep a CIDR, include it.
+Applications in a removed CIDR lose access to your clusters at once, and their open connections close.
+If an update fails, the peering goes to UPDATE_FAILED. Run the same command again to retry it.`,
+	Run: func(cmd *cobra.Command, args []string) {
+		vpcPeeringName, _ := cmd.Flags().GetString("name")
+		appVpcCidr, _ := cmd.Flags().GetString("app-vpc-cidr")
+		appVpcCidrs, err := parseAppVpcCidrs(appVpcCidr)
+		if err != nil {
+			logrus.Fatal(err)
+		}
+
+		authApi, err := ybmAuthClient.NewAuthApiClient()
+		if err != nil {
+			logrus.Fatal(ybmAuthClient.GetApiErrorDetails(err))
+		}
+		authApi.GetInfo("", "")
+
+		resp, r, err := authApi.ListVpcPeerings().Execute()
+		if err != nil {
+			logrus.Errorf("Full HTTP response: %v", r)
+			logrus.Fatal(ybmAuthClient.GetApiErrorDetails(err))
+		}
+		vpcPeering, err := findVpcPeering(resp.Data, vpcPeeringName)
+		if err != nil {
+			logrus.Fatalf("Error: %s\n", err)
+		}
+		vpcPeeringID := vpcPeering.Info.Id
+		ybVpcID := vpcPeering.Spec.InternalYugabyteVpcId
+
+		editSpec := *ybmclient.NewEditVpcPeeringSpec(*ybmclient.NewEditCustomerVpcSpec(appVpcCidrs))
+		vpcPeeringResp, response, err := authApi.EditVpcPeering(vpcPeeringID).EditVpcPeeringSpec(editSpec).Execute()
+		if err != nil {
+			logrus.Debugf("Full HTTP response: %v", response)
+			logrus.Fatal(ybmAuthClient.GetApiErrorDetails(err))
+		}
+
+		msg := fmt.Sprintf("The VPC peering %s is being updated", formatter.Colorize(vpcPeeringName, formatter.GREEN_COLOR))
+
+		if viper.GetBool("wait") {
+			returnStatus, err := authApi.WaitForTaskCompletion(ybVpcID, "", ybmclient.TASKTYPEENUM_EDIT_VPC_PEERING, []string{"FAILED", "SUCCEEDED"}, msg)
+			if err != nil {
+				logrus.Fatalf("error when getting task status: %s", err)
+			}
+			if returnStatus != "SUCCEEDED" {
+				logrus.Fatalf("Operation failed with error: %s. The peering is in UPDATE_FAILED. Run the same command again to retry it.", returnStatus)
+			}
+			fmt.Printf("The VPC peering %s has been updated\n", formatter.Colorize(vpcPeeringName, formatter.GREEN_COLOR))
+
+			vpcPeeringResp, response, err = authApi.GetVpcPeering(vpcPeeringID).Execute()
+			if err != nil {
+				logrus.Errorf("Full HTTP response: %v", response)
+				logrus.Fatal(ybmAuthClient.GetApiErrorDetails(err))
+			}
+		} else {
+			fmt.Println(msg)
+		}
+
+		vpcPeeringCtx := formatter.Context{
+			Output: os.Stdout,
+			Format: formatter.NewVPCPeeringFormat(viper.GetString("output")),
+		}
 		formatter.VPCPeeringWrite(vpcPeeringCtx, []ybmclient.VpcPeeringData{vpcPeeringResp.GetData()})
 	},
 }
@@ -284,10 +386,17 @@ func init() {
 	createVpcPeeringCmd.MarkFlagRequired("cloud-provider")
 	createVpcPeeringCmd.Flags().String("app-vpc-name", "", "[OPTIONAL] Name of the application VPC. Required for GCP. Not applicable for AWS.")
 	createVpcPeeringCmd.Flags().String("app-vpc-project-id", "", "[OPTIONAL] Project ID of the application VPC. Required for GCP. Not applicable for AWS.")
-	createVpcPeeringCmd.Flags().String("app-vpc-cidr", "", "[OPTIONAL] CIDR of the application VPC. Required for AWS. Optional for GCP.")
+	createVpcPeeringCmd.Flags().String("app-vpc-cidr", "", "[OPTIONAL] CIDR of the application VPC. Takes a comma-separated list for more than one CIDR. Required for AWS. Optional for GCP.")
 	createVpcPeeringCmd.Flags().String("app-vpc-account-id", "", "[OPTIONAL] Account ID of the application VPC. Required for AWS. Not applicable for GCP.")
 	createVpcPeeringCmd.Flags().String("app-vpc-id", "", "[OPTIONAL] ID of the application VPC. Required for AWS. Not applicable for GCP.")
 	createVpcPeeringCmd.Flags().String("app-vpc-region", "", "[OPTIONAL] Region of the application VPC. Required for AWS. Not applicable for GCP.")
+
+	util.AddCommandIfFeatureFlag(VPCPeeringCmd, updateVpcPeeringCmd, util.VPC_PEERING_UPDATE)
+	updateVpcPeeringCmd.Flags().SortFlags = false
+	updateVpcPeeringCmd.Flags().String("name", "", "[REQUIRED] Name of the VPC peering.")
+	updateVpcPeeringCmd.MarkFlagRequired("name")
+	updateVpcPeeringCmd.Flags().String("app-vpc-cidr", "", "[REQUIRED] Comma-separated list of all the application VPC CIDRs. It replaces the current list.")
+	updateVpcPeeringCmd.MarkFlagRequired("app-vpc-cidr")
 
 	VPCPeeringCmd.AddCommand(deleteVpcPeeringCmd)
 	deleteVpcPeeringCmd.Flags().String("name", "", "[REQUIRED] Name for the VPC peering.")
