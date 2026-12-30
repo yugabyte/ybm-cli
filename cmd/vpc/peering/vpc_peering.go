@@ -387,7 +387,7 @@ func init() {
 	createVpcPeeringCmd.Flags().String("app-vpc-id", "", "[OPTIONAL] ID of the application VPC. Required for AWS. Not applicable for GCP.")
 	createVpcPeeringCmd.Flags().String("app-vpc-region", "", "[OPTIONAL] Region of the application VPC. Required for AWS. Not applicable for GCP.")
 
-	VPCPeeringCmd.AddCommand(updateVpcPeeringCmd)
+	util.AddCommandIfFeatureFlag(VPCPeeringCmd, updateVpcPeeringCmd, util.VPC_PEERING_UPDATE)
 	updateVpcPeeringCmd.Flags().SortFlags = false
 	updateVpcPeeringCmd.Flags().String("name", "", "[REQUIRED] Name of the VPC peering.")
 	updateVpcPeeringCmd.MarkFlagRequired("name")
